@@ -1,0 +1,71 @@
+# Canal Corte de Mestre — configuração dos cortes diários
+# Fluxo: coleta (GitHub Actions, 13:30) → escolha dos trechos (tarefa agendada do Claude, 14:47)
+#        → corte, legenda e postagem (GitHub Actions, logo depois do push do roteiro).
+
+canal:
+  nome: "Corte de Mestre"
+  handle: "@cortesdemestre"
+  youtube_id: "UCgfjIdNB0QWe_UaoQFZ4V-w"   # canal que recebe os cortes; a postagem recusa outro canal
+  descricao: >-
+    Os melhores momentos de empresários e comunicadores do Brasil em cortes curtos e direto ao ponto:
+    negócios, vendas, dinheiro e mentalidade. Todo dia saem cortes novos.
+
+    Cada corte traz legenda, contexto e o link do vídeo completo na descrição. É dono de um conteúdo
+    e quer ajustar ou remover um corte? Deixe um comentário no vídeo.
+  palavras_chave: ["cortes", "empreendedorismo", "negócios", "mentalidade", "vendas", "dinheiro", "podcast"]
+  privatizar_antigos: true            # rede de segurança: os 2 vídeos antigos já foram tornados privados no Studio
+  antigos_antes_de: "2026-12-04"      # só vídeos publicados antes desta data
+
+# Quem pode ser cortado. A coleta só usa fontes com autorizacao "confirmada" ou "publica".
+#   confirmada: o dono (ou a equipe) liberou por escrito; guarde o print.
+#   publica:    o dono incentiva cortes em público (programa de cortadores, regulamento, fala gravada).
+#   pendente:   ainda não liberado; fica fora da coleta.
+fontes:
+  - nome: "Pablo Marçal"
+    canal_id: "UCbroBIg8zvIH8-F4631wJhA"
+    autorizacao: "publica"
+    obs: "Historicamente incentiva cortes de terceiros. Confirmar com a equipe a regra atual."
+    zoom: 1.0                         # 1.0 = vídeo inteiro na largura; 1.3 a 1.6 aproxima o centro da imagem
+  - nome: "Joel Jota"
+    canal_id: ""
+    autorizacao: "pendente"
+  - nome: "Thiago Nigro (Primo Rico)"
+    canal_id: ""
+    autorizacao: "pendente"
+  - nome: "Flávio Augusto"
+    canal_id: ""
+    autorizacao: "pendente"
+  - nome: "Caio Carneiro"
+    canal_id: ""
+    autorizacao: "pendente"
+
+coleta:
+  por_fonte: 15            # vídeos mais recentes olhados em cada canal (feed público)
+  max_dias: 30             # ignora vídeos mais velhos que isso
+  duracao_min_s: 480       # só vídeos de 8 min ou mais rendem bons cortes
+  duracao_max_s: 14400
+  max_por_dia: 6           # transcrições novas por execução
+  guardar_dias: 45         # transcrições mais velhas são apagadas
+
+cortes:
+  por_dia: 3
+  duracao_min_s: 20
+  duracao_max_s: 58
+  max_por_video: 6         # cortes de um mesmo vídeo de origem, no total
+  exportar_videos: 3       # transcrições entregues por dia à tarefa do Claude
+
+postagem:
+  ativa: true
+  modo_teste: true         # true: sobe como NÃO LISTADO na hora, para revisão. false: agenda nos horários abaixo, público.
+  horarios: ["17:00", "19:00", "21:00"]
+  categoria: "22"          # Pessoas e blogs
+
+voz:                        # comentário narrado opcional no fim de cada corte
+  nome: "pt-BR-AntonioNeural"
+  velocidade: "+8%"
+
+legenda:
+  fonte: "Inter"
+  palavras_por_tela: 3
+  cor: "&H00FFFFFF"         # branco (formato ASS: &HAABBGGRR)
+  destaque: "&H0000D7FF"    # amarelo-ouro na palavra falada

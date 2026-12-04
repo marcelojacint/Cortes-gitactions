@@ -1,0 +1,57 @@
+name: Cortes — coleta diária
+
+# Lê o feed público dos canais liberados no config-cortes.yml e guarda a transcrição (legenda do YouTube)
+# dos vídeos novos em data/transcricoes/. Não baixa vídeo. A tarefa agendada do Claude (14:47) usa isso
+# para escolher os trechos do dia.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "30 16 * * *"   # 13:30 em Brasília
+
+permissions:
+  contents: write
+
+concurrency:
+  group: cortes-coleta
+  cancel-in-progress: false
+
+jobs:
+  coletar:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      # o yt-dlp precisa de um runtime de JavaScript para o YouTube
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+
+      - name: Instalar dependências
+        # yt-dlp sempre na versão mais nova: o YouTube muda com frequência
+        run: pip install -U pyyaml "yt-dlp[default]"
+
+      - name: Coletar
+        env:
+          YT_COOKIES: ${{ secrets.YT_COOKIES }}
+        run: python scripts/cortes.py coletar
+
+      - name: Salvar
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A data
+          if git diff --cached --quiet; then
+            echo "Nada novo."
+            exit 0
+          fi
+          git commit -m "cortes: coleta $(TZ=America/Sao_Paulo date +%F)"
+          for i in 1 2 3; do
+            git pull --rebase origin main && git push && exit 0
+            sleep 15
+          done
+          exit 1

@@ -1,0 +1,4 @@
+.cortes/
+saida/
+__pycache__/
+*.pyc

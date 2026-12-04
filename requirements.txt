@@ -1,0 +1,4 @@
+pyyaml
+yt-dlp[default]
+faster-whisper
+edge-tts

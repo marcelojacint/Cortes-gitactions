@@ -1,0 +1,99 @@
+name: Cortes — cortar, legendar e postar
+
+# Roda sozinho quando a tarefa do Claude envia um roteiro novo em cortes/roteiros/.
+# Baixa só os trechos escolhidos, reenquadra em 1080×1920, legenda palavra a palavra (faster-whisper),
+# narra o comentário final (edge-tts) e envia ao YouTube (secrets YT_CLIENT_ID, YT_CLIENT_SECRET e
+# YT_REFRESH_TOKEN do canal de cortes). Os vídeos também ficam como artefato da execução por 7 dias.
+on:
+  push:
+    branches: [main]
+    paths: ["cortes/roteiros/**"]
+  workflow_dispatch:
+    inputs:
+      configurar_canal:
+        description: "Atualizar a descrição do canal e tornar privados os vídeos antigos"
+        type: boolean
+        default: false
+  schedule:
+    - cron: "10 19 * * *"   # 16:10 em Brasília: pega o que tiver ficado para trás
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: cortes-render
+  cancel-in-progress: false
+
+jobs:
+  render:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+
+      - name: Instalar dependências
+        run: |
+          sudo apt-get update -qq || true
+          sudo apt-get install -y -qq ffmpeg fonts-inter fonts-dejavu-core > /dev/null
+          pip install -U pyyaml "yt-dlp[default]" faster-whisper edge-tts
+
+      - name: Guardar o modelo de transcrição
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface
+          key: whisper-small-v1
+
+      - name: Configurar canal
+        if: ${{ inputs.configurar_canal }}
+        env:
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+        run: python scripts/cortes.py canal
+
+      - name: Renderizar
+        env:
+          YT_COOKIES: ${{ secrets.YT_COOKIES }}
+        run: python scripts/cortes.py renderizar
+
+      - name: Guardar os vídeos (artefato)
+        if: ${{ hashFiles('saida/**/video.mp4') != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: cortes-${{ github.run_number }}
+          path: saida/**/video.mp4
+          retention-days: 7
+
+      - name: Postar no YouTube
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+        run: python scripts/cortes.py postar
+
+      - name: Salvar status
+        if: ${{ always() }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add cortes
+          if git diff --cached --quiet; then
+            echo "Nada novo."
+            exit 0
+          fi
+          git commit -m "cortes: $(TZ=America/Sao_Paulo date +%F) — renderizados/postados"
+          for i in 1 2 3; do
+            git pull --rebase origin main && git push && exit 0
+            sleep 15
+          done
+          exit 1
