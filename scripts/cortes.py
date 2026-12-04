@@ -293,7 +293,7 @@ def sobrepoe(a, b, folga=3.0):
     return a[0] < b[1] + folga and b[0] < a[1] + folga
 
 
-def salvar(arq, cfg, forcar=False):
+def salvar(arq, cfg, forcar=False, agora=False):
     dados = ler_json(arq)
     erros = []
     if not isinstance(dados, dict) or not isinstance(dados.get("cortes"), list):
@@ -356,7 +356,7 @@ def salvar(arq, cfg, forcar=False):
             log(f"ERRO: {e}")
         sys.exit(1)
     salvar_json(destino, {"data": HOJE, "criado": dt.datetime.now(TZ).isoformat(timespec="seconds"),
-                          "cortes": limpos})
+                          **({"publicar_agora": True} if agora else {}), "cortes": limpos})
     log(f"Roteiro salvo em {destino.relative_to(RAIZ)}: {len(limpos)} corte(s), "
         f"{sum(c['fim'] - c['ini'] for c in limpos):.0f}s no total.")
 
@@ -671,9 +671,11 @@ def conferir_canal(token, cfg):
                            "Gere o refresh token escolhendo o canal de cortes.")
 
 
-def enviar_video(token, caminho, meta, cfg, publicar_em):
+def enviar_video(token, caminho, meta, cfg, publicar_em, agora=False):
     teste = cfg["postagem"].get("modo_teste", True)
-    if teste:
+    if agora:
+        status = {"privacyStatus": "public"}
+    elif teste:
         status = {"privacyStatus": "unlisted"}
     elif publicar_em:
         status = {"privacyStatus": "private",
@@ -734,15 +736,17 @@ def postar(cfg):
             while quando < agora + dt.timedelta(minutes=20):
                 quando += dt.timedelta(days=1)
             try:
-                vid = enviar_video(token, pasta / "video.mp4", ler_json(pasta / "meta.json"), cfg, quando)
+                vid = enviar_video(token, pasta / "video.mp4", ler_json(pasta / "meta.json"), cfg, quando,
+                                   agora=bool(rot.get("publicar_agora")))
             except (urllib.error.HTTPError, urllib.error.URLError, KeyError) as e:
                 det = e.read()[:300] if isinstance(e, urllib.error.HTTPError) else e
                 log(f"{rot['data']} corte {i}: envio falhou ({det}); tenta de novo na próxima execução.")
                 continue
-            no_ar = agora if post.get("modo_teste", True) else quando
+            ja = bool(rot.get("publicar_agora"))
+            no_ar = agora if (ja or post.get("modo_teste", True)) else quando
             c.update({"youtube_id": vid, "youtube": f"https://youtube.com/shorts/{vid}",
                       "no_ar": no_ar.isoformat(timespec="minutes"),
-                      "visibilidade": "não listado" if post.get("modo_teste", True) else "agendado"})
+                      "visibilidade": "público" if ja else ("não listado" if post.get("modo_teste", True) else "agendado")})
             prod.setdefault("cortes", []).append({
                 "data": rot["data"], "video_id": c["video_id"], "ini": c["ini"], "fim": c["fim"],
                 "fonte": c["fonte"], "titulo": c["titulo"], "youtube_id": vid, "no_ar": c["no_ar"]})
@@ -820,6 +824,7 @@ def main():
     ap.add_argument("comando", choices=["coletar", "exportar", "salvar", "renderizar", "postar", "canal"])
     ap.add_argument("arquivo", nargs="?")
     ap.add_argument("--forcar", action="store_true")
+    ap.add_argument("--agora", action="store_true", help="salvar: o roteiro vai ao ar público assim que renderizar")
     a = ap.parse_args()
     cfg = ler_cfg()
     if a.comando == "coletar":
@@ -829,7 +834,7 @@ def main():
     elif a.comando == "salvar":
         if not a.arquivo:
             sys.exit("Uso: cortes.py salvar .cortes/escolha.json")
-        salvar(a.arquivo, cfg, a.forcar)
+        salvar(a.arquivo, cfg, a.forcar, a.agora)
     elif a.comando == "renderizar":
         renderizar(cfg)
     elif a.comando == "postar":

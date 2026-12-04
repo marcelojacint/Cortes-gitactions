@@ -5,6 +5,9 @@ name: Cortes — coleta diária
 # para escolher os trechos do dia.
 on:
   workflow_dispatch:
+  push:                     # mudar a lista de fontes já dispara uma coleta
+    branches: [main]
+    paths: ["config-cortes.yml"]
   schedule:
     - cron: "30 16 * * *"   # 13:30 em Brasília
 
