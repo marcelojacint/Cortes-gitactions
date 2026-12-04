@@ -574,11 +574,28 @@ def renderizar_corte(c, cfg, pasta):
                "-movflags", "+faststart", str(final)])
     else:
         shutil.move(principal, final)
+    if os.environ.get("CORTES_LEVE"):
+        versao_leve(final, pasta / "video_leve.mp4")
     for lixo in ("audio.wav", "principal.mp4", "comentario.mp4", "comentario.mp3"):
         (pasta / lixo).unlink(missing_ok=True)
     for f_ in pasta.glob("fonte.*"):
         f_.unlink()
     return final, duracao(final)
+
+
+def versao_leve(origem, destino, limite_mb=3.6):
+    """Cópia 720×1280 de até ~3,6 MB, para subir pelo YouTube Studio no navegador quando não há token."""
+    d = duracao(origem)
+    kbps = max(350, int(limite_mb * 8 * 1024 / d) - 80 - 10)
+    base = ["ffmpeg", "-y", "-v", "error", "-i", str(origem), "-vf", "scale=720:1280", "-c:v", "libx264",
+            "-preset", "slow", "-b:v", f"{kbps}k", "-maxrate", f"{int(kbps * 1.3)}k", "-bufsize", f"{kbps * 2}k"]
+    log_pass = str(Path(destino).with_suffix(""))
+    rodar([*base, "-pass", "1", "-passlogfile", log_pass, "-an", "-f", "mp4", "/dev/null"])
+    rodar([*base, "-pass", "2", "-passlogfile", log_pass, "-c:a", "aac", "-b:a", "80k", "-ac", "2",
+           "-movflags", "+faststart", str(destino)])
+    for f in Path(destino).parent.glob(Path(log_pass).name + "*.log*"):
+        f.unlink()
+    log(f"Versão leve: {Path(destino).stat().st_size / 1048576:.2f} MB ({kbps} kbps)")
 
 
 def descricao_final(c, cfg):
