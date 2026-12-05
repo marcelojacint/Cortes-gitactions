@@ -927,6 +927,41 @@ def postar(cfg):
                 log(f"Issue não criada ({e}).")
 
 
+def publicar(cfg, ids):
+    """Torna públicos cortes já enviados (por exemplo, os que subiram como não listados no modo teste)."""
+    token = token_youtube()
+    if not token:
+        sys.exit("Sem os secrets do YouTube.")
+    conferir_canal(token, cfg)
+    alvo = {i.strip() for i in ids.split(",") if i.strip()}
+    for arq in sorted(DIR_ROT.glob("*.json")):
+        rot = ler_json(arq, {}) or {}
+        mudou = False
+        for c in rot.get("cortes", []):
+            vid = c.get("youtube_id")
+            if not vid or (alvo != {"todos"} and vid not in alvo) or c.get("visibilidade") == "público":
+                continue
+            atual = api(token, "GET", "videos", {"part": "status", "id": vid}).get("items", [])
+            if not atual:
+                log(f"{vid}: não encontrado no canal.")
+                continue
+            st = atual[0]["status"]
+            novo = {k: st[k] for k in ("embeddable", "license", "publicStatsViewable",
+                                       "selfDeclaredMadeForKids", "containsSyntheticMedia") if k in st}
+            novo["privacyStatus"] = "public"
+            try:
+                api(token, "PUT", "videos", {"part": "status"}, {"id": vid, "status": novo})
+            except urllib.error.HTTPError as e:
+                log(f"{vid}: não publiquei ({e.code}: {e.read()[:200]!r}).")
+                continue
+            c["visibilidade"] = "público"
+            c["no_ar"] = dt.datetime.now(TZ).isoformat(timespec="minutes")
+            mudou = True
+            log(f"Público: https://youtube.com/shorts/{vid} — {c.get('titulo', '')}")
+        if mudou:
+            salvar_json(arq, rot)
+
+
 def configurar_canal(cfg):
     token = token_youtube()
     if not token:
@@ -980,7 +1015,7 @@ def configurar_canal(cfg):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("comando", choices=["coletar", "exportar", "salvar", "renderizar", "postar", "canal"])
+    ap.add_argument("comando", choices=["coletar", "exportar", "salvar", "renderizar", "postar", "canal", "publicar"])
     ap.add_argument("arquivo", nargs="?")
     ap.add_argument("--forcar", action="store_true")
     ap.add_argument("--agora", action="store_true", help="salvar: o roteiro vai ao ar público assim que renderizar")
@@ -1000,6 +1035,10 @@ def main():
         postar(cfg)
     elif a.comando == "canal":
         configurar_canal(cfg)
+    elif a.comando == "publicar":
+        if not a.arquivo:
+            sys.exit("Uso: cortes.py publicar <id1,id2,...|todos>")
+        publicar(cfg, a.arquivo)
 
 
 if __name__ == "__main__":

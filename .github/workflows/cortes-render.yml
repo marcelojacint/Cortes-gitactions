@@ -14,6 +14,10 @@ on:
         description: "Atualizar a descrição do canal e tornar privados os vídeos antigos"
         type: boolean
         default: false
+      publicar_ids:
+        description: "Tornar públicos cortes já enviados (IDs do YouTube separados por vírgula, ou: todos)"
+        type: string
+        default: ""
   schedule:
     - cron: "10 19 * * *"   # 16:10 em Brasília: pega o que tiver ficado para trás
 
@@ -129,6 +133,14 @@ jobs:
           YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
           YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
         run: python scripts/cortes.py postar
+
+      - name: Publicar cortes não listados
+        if: ${{ inputs.publicar_ids != '' && inputs.publicar_ids != null }}
+        env:
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+        run: python scripts/cortes.py publicar "${{ inputs.publicar_ids }}"
 
       - name: Salvar status
         if: ${{ always() }}
