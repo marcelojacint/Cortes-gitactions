@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 env:
   PYTHONUNBUFFERED: "1"
@@ -49,6 +49,18 @@ jobs:
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: python scripts/amostras_voz.py
+
+      - name: Publicar as amostras no branch amostras-voz
+        run: |
+          D=$(ls -d "$HOME/Música/vozes-corte-de-mestre" "$HOME/Music/vozes-corte-de-mestre" "$HOME/vozes-corte-de-mestre" 2>/dev/null | head -1)
+          [ -n "$D" ] || { echo "Sem amostras."; exit 1; }
+          rm -rf "$RUNNER_TEMP/amostras" && mkdir -p "$RUNNER_TEMP/amostras" && cp -r "$D"/. "$RUNNER_TEMP/amostras/"
+          cd "$RUNNER_TEMP/amostras"
+          git init -q -b amostras-voz
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A && git commit -q -m "amostras de voz $(date +%F)"
+          git push -q -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" amostras-voz
 
       - name: Guardar as amostras (artefato)
         if: ${{ always() }}
