@@ -20,12 +20,14 @@ concurrency:
 
 jobs:
   coletar:
-    runs-on: ubuntu-24.04
+    # vars.CORTES_RUNNER = "self-hosted": roda no PC (o YouTube bloqueia os servidores do GitHub)
+    runs-on: ${{ vars.CORTES_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
 
       - uses: actions/setup-python@v6
+        if: ${{ runner.environment == 'github-hosted' }}
         with:
           python-version: "3.12"
 
@@ -36,7 +38,13 @@ jobs:
 
       - name: Instalar dependências
         # yt-dlp sempre na versão mais nova: o YouTube muda com frequência
-        run: pip install -U pyyaml "yt-dlp[default]"
+        run: |
+          if [ "${{ runner.environment }}" != "github-hosted" ]; then
+            python3 -m venv "$HOME/.cortes-venv"
+            echo "$HOME/.cortes-venv/bin" >> "$GITHUB_PATH"
+            export PATH="$HOME/.cortes-venv/bin:$PATH"
+          fi
+          python -m pip install -q -U pyyaml "yt-dlp[default]"
 
       - name: Coletar
         env:

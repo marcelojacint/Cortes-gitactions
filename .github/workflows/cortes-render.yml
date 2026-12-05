@@ -27,16 +27,27 @@ concurrency:
 
 jobs:
   render:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    # vars.CORTES_RUNNER = "self-hosted" faz o job rodar no PC do Marcelo (internet de casa: o YouTube
+    # bloqueia o download nos servidores do GitHub). Sem a variável, roda no GitHub como antes.
+    runs-on: ${{ vars.CORTES_RUNNER || 'ubuntu-24.04' }}
+    timeout-minutes: 90
     env:
       TEM_TOKEN: ${{ secrets.YT_REFRESH_TOKEN != '' }}
+      HYPERFRAMES_VERSAO: "0.10.15"   # fixa: um release novo não muda o render sem aviso
+      HYPERFRAMES_NO_TELEMETRY: "1"
+      HYPERFRAMES_SKIP_SKILLS: "1"
+      HYPERFRAMES_NO_UPDATE_CHECK: "1"
     steps:
       - uses: actions/checkout@v5
 
       - uses: actions/setup-python@v6
+        if: ${{ runner.environment == 'github-hosted' }}
         with:
           python-version: "3.12"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
 
       - uses: denoland/setup-deno@v2
         with:
@@ -44,11 +55,30 @@ jobs:
 
       - name: Instalar dependências
         run: |
-          sudo apt-get update -qq || true
-          sudo apt-get install -y -qq ffmpeg fonts-inter fonts-dejavu-core > /dev/null
-          pip install -U pyyaml "yt-dlp[default]" faster-whisper edge-tts
+          if [ "${{ runner.environment }}" = "github-hosted" ]; then
+            sudo apt-get update -qq || true
+            sudo apt-get install -y -qq ffmpeg fonts-inter fonts-dejavu-core > /dev/null
+          else
+            # no PC: ffmpeg e fontes instalados uma vez pelo scripts/preparar-pc.sh; Python num venv próprio
+            command -v ffmpeg >/dev/null || { echo "Falta o ffmpeg no PC: rode scripts/preparar-pc.sh"; exit 1; }
+            python3 -m venv "$HOME/.cortes-venv"
+            echo "$HOME/.cortes-venv/bin" >> "$GITHUB_PATH"
+            export PATH="$HOME/.cortes-venv/bin:$PATH"
+          fi
+          python -m pip install -q -U pip
+          python -m pip install -q -U pyyaml "yt-dlp[default]" faster-whisper edge-tts
+          # HyperFrames (edição) e GSAP (animação), versões fixas, fora do repositório
+          npm install -g --no-fund --no-audit "hyperframes@${HYPERFRAMES_VERSAO}" gsap@3.14.2 > /dev/null
+          echo "HYPERFRAMES_BIN=$(npm prefix -g)/bin/hyperframes" >> "$GITHUB_ENV"
+          echo "GSAP_JS=$(npm root -g)/gsap/dist/gsap.min.js" >> "$GITHUB_ENV"
+
+      - name: Preparar o HyperFrames
+        run: |
+          "$(npm prefix -g)/bin/hyperframes" browser ensure || true
+          "$(npm prefix -g)/bin/hyperframes" doctor | tail -15 || true
 
       - name: Guardar o modelo de transcrição
+        if: ${{ runner.environment == 'github-hosted' }}
         uses: actions/cache@v4
         with:
           path: ~/.cache/huggingface
@@ -81,12 +111,14 @@ jobs:
           git add -A && git commit -q -m "entregas: $(TZ=America/Sao_Paulo date +%F)"
           git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" entregas
 
-      - name: Guardar os vídeos (artefato)
+      - name: Guardar os vídeos e os quadros de conferência (artefato)
         if: ${{ hashFiles('saida/**/video.mp4') != '' }}
         uses: actions/upload-artifact@v4
         with:
           name: cortes-${{ github.run_number }}
-          path: saida/**/video.mp4
+          path: |
+            saida/**/video.mp4
+            saida/**/quadros/*.jpg
           retention-days: 7
 
       - name: Postar no YouTube

@@ -26,6 +26,8 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+import editor_hf
+
 import yaml
 
 RAIZ = Path(__file__).resolve().parent.parent
@@ -536,6 +538,76 @@ def filtro_esc(caminho):
     return str(caminho).replace("\\", "/").replace(":", "\\:").replace("'", "\\'")
 
 
+# Mesmas configurações em todas as partes de um corte, para juntar com -c copy (sem perder qualidade nem tempo).
+CODIF = ["-c:v", "libx264", "-preset", "veryfast", "-crf", "21", "-pix_fmt", "yuv420p", "-r", str(FPS),
+         "-video_track_timescale", "15360", "-c:a", "aac", "-b:a", "160k", "-ar", "48000", "-ac", "2",
+         "-movflags", "+faststart"]
+
+
+def gravar_mp4(cmd, destino):
+    """Grava num nome temporário que ainda termina em .mp4 e só renomeia quando o ffmpeg termina sem erro:
+    um render interrompido pode deixar um arquivo curto que ainda toca (e iria para o YouTube)."""
+    tmp = destino.with_name(destino.stem + ".parcial.mp4")
+    tmp.unlink(missing_ok=True)
+    rodar([*cmd, str(tmp)])
+    tmp.replace(destino)
+    return destino
+
+
+def quadros(video, pasta, dur_fala):
+    """Três quadros em tamanho real para conferir o corte sem assistir: o gancho (1 s), o meio da fala
+    e o fim (o cartão do comentário, se houver). Vão junto com o vídeo no artefato da execução."""
+    pasta.mkdir(parents=True, exist_ok=True)
+    total = duracao(video)
+    for nome, t in (("1-gancho", min(1.0, total / 3)), ("2-meio", dur_fala / 2), ("3-fim", max(0.0, total - 1.2))):
+        try:
+            rodar(["ffmpeg", "-y", "-v", "error", "-ss", f"{t:.2f}", "-i", str(video), "-frames:v", "1",
+                   "-q:v", "3", str(pasta / f"{nome}.jpg")])
+        except Exception as e:  # noqa: BLE001
+            log(f"Quadro {nome} não saiu ({e}).")
+
+
+def renderizar_corte_hf(c, cfg, pasta, fonte, desloc, dur, w_fg, vw, vh, palavras):
+    """Base no ffmpeg (fundo desfocado + vídeo no centro, áudio normalizado) e acabamento no HyperFrames."""
+    y_v = editor_hf.Y_VIDEO
+    h_fg = min(int(round(w_fg * vh / vw / 2) * 2), 610)
+    filtro = (f"[0:v]scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},boxblur=28:2,"
+              f"eq=brightness=-0.30:saturation=0.8[bg];"
+              f"[0:v]scale={w_fg}:-2,crop={W}:min(ih\\,{h_fg})[fg];"
+              f"[bg][fg]overlay=(W-w)/2:{y_v},fps={FPS},format=yuv420p[v];"
+              f"[0:a]loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000[a]")
+    base = pasta / "base.mp4"
+    gravar_mp4(["ffmpeg", "-y", "-v", "error", "-ss", f"{desloc:.2f}", "-t", f"{dur:.2f}", "-i", str(fonte),
+                "-filter_complex", filtro, "-map", "[v]", "-map", "[a]", *CODIF, "-g", str(FPS)], base)
+    dur = round(min(dur, duracao(base)), 3)
+    com = c.get("comentario", "").strip()
+    mp3, d_com, d_voz = pasta / "comentario.mp3", 0.0, 0.0
+    if com and narrar(com, mp3, cfg):
+        d_voz = round(duracao(mp3), 3)
+        d_com = round(d_voz + 0.8, 3)
+    else:
+        mp3 = None
+    proj = pasta / "projeto"
+    total = editor_hf.montar_projeto(proj, c, cfg, base, dur, palavras, h_fg, mp3, d_com, d_voz)
+    erros = editor_hf.checar(proj, log)
+    if erros:
+        raise RuntimeError("check do HyperFrames: " + "; ".join(erros)[:500])
+    final = editor_hf.renderizar(proj, pasta / "video.mp4", cfg.get("edicao", {}).get("qualidade", "delivery"))
+    d_final = duracao(final)
+    if abs(d_final - total) > 0.6:
+        raise RuntimeError(f"vídeo saiu com {d_final:.1f}s, esperado {total:.1f}s")
+    quadros(final, pasta / "quadros", dur)
+    if os.environ.get("CORTES_LEVE"):
+        versao_leve(final, pasta / "video_leve.mp4")
+    for lixo in ("audio.wav", "base.mp4", "comentario.mp3"):
+        (pasta / lixo).unlink(missing_ok=True)
+    shutil.rmtree(proj, ignore_errors=True)
+    for f_ in pasta.glob("fonte.*"):
+        f_.unlink()
+    log(f"  editado no HyperFrames: {d_final:.1f}s")
+    return final, d_final
+
+
 def renderizar_corte(c, cfg, pasta):
     pasta.mkdir(parents=True, exist_ok=True)
     fonte, ini_arq = baixar_trecho(c, pasta)
@@ -553,6 +625,11 @@ def renderizar_corte(c, cfg, pasta):
     rodar(["ffmpeg", "-y", "-v", "error", "-ss", f"{desloc:.2f}", "-t", f"{dur:.2f}", "-i", str(fonte),
            "-vn", "-ac", "1", "-ar", "16000", str(wav)])
     palavras = palavras_whisper(wav) or palavras_da_transcricao(c, dur)
+    if cfg.get("edicao", {}).get("editor", "hyperframes") == "hyperframes" and editor_hf.cli():
+        try:
+            return renderizar_corte_hf(c, cfg, pasta, fonte, desloc, dur, w_fg, vw, vh, palavras)
+        except Exception as e:  # noqa: BLE001
+            log(f"HyperFrames falhou ({str(e)[-300:]}); uso o editor ffmpeg.")
     ass = pasta / "legenda.ass"
     montar_ass(c, palavras, dur, cfg, ass, y_video, h_fg)
     fontsdir = "/usr/share/fonts"
@@ -563,10 +640,10 @@ def renderizar_corte(c, cfg, pasta):
               f"ass='{filtro_esc(ass)}':fontsdir='{fontsdir}',format=yuv420p[v];"
               f"[0:a]loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000[a]")
     principal = pasta / "principal.mp4"
-    rodar(["ffmpeg", "-y", "-v", "error", "-ss", f"{desloc:.2f}", "-t", f"{dur:.2f}", "-i", str(fonte),
-           "-filter_complex", filtro, "-map", "[v]", "-map", "[a]", "-c:v", "libx264", "-preset", "veryfast",
-           "-crf", "21", "-c:a", "aac", "-b:a", "160k", "-ac", "2", "-movflags", "+faststart", str(principal)])
+    gravar_mp4(["ffmpeg", "-y", "-v", "error", "-ss", f"{desloc:.2f}", "-t", f"{dur:.2f}", "-i", str(fonte),
+                "-filter_complex", filtro, "-map", "[v]", "-map", "[a]", *CODIF], principal)
     final = pasta / "video.mp4"
+    final.unlink(missing_ok=True)
     com = c.get("comentario", "").strip()
     mp3 = pasta / "comentario.mp3"
     if com and narrar(com, mp3, cfg):
@@ -574,21 +651,23 @@ def renderizar_corte(c, cfg, pasta):
         ass_c = pasta / "comentario.ass"
         ass_comentario(com, cfg, ass_c, d_com)
         outro = pasta / "comentario.mp4"
-        rodar(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", f"color=c=0x101014:s={W}x{H}:r={FPS}:d={d_com:.2f}",
-               "-i", str(mp3), "-filter_complex",
-               f"[0:v]ass='{filtro_esc(ass_c)}':fontsdir='{fontsdir}',format=yuv420p[v];"
-               f"[1:a]apad,atrim=0:{d_com:.2f},aresample=48000,loudnorm=I=-14:TP=-1.5[a]",
-               "-map", "[v]", "-map", "[a]", "-c:v", "libx264", "-preset", "veryfast", "-crf", "21",
-               "-c:a", "aac", "-b:a", "160k", "-ac", "2", "-t", f"{d_com:.2f}", str(outro)])
-        rodar(["ffmpeg", "-y", "-v", "error", "-i", str(principal), "-i", str(outro), "-filter_complex",
-               "[0:v][0:a][1:v][1:a]concat=n=2:v=1:a=1[v][a]", "-map", "[v]", "-map", "[a]",
-               "-c:v", "libx264", "-preset", "veryfast", "-crf", "21", "-c:a", "aac", "-b:a", "160k",
-               "-movflags", "+faststart", str(final)])
+        gravar_mp4(["ffmpeg", "-y", "-v", "error", "-f", "lavfi",
+                    "-i", f"color=c=0x101014:s={W}x{H}:r={FPS}:d={d_com:.2f}", "-i", str(mp3), "-filter_complex",
+                    f"[0:v]ass='{filtro_esc(ass_c)}':fontsdir='{fontsdir}',format=yuv420p[v];"
+                    f"[1:a]apad,atrim=0:{d_com:.2f},aresample=48000,loudnorm=I=-14:TP=-1.5,aresample=48000[a]",
+                    "-map", "[v]", "-map", "[a]", *CODIF, "-t", f"{d_com:.2f}"], outro)
+        # as duas partes saem com as mesmas configurações: junta sem codificar de novo
+        lista = pasta / "partes.txt"
+        lista.write_text(f"file '{principal.name}'\nfile '{outro.name}'\n", encoding="utf-8")
+        gravar_mp4(["ffmpeg", "-y", "-v", "error", "-f", "concat", "-safe", "0", "-i", str(lista),
+                    "-c", "copy", "-movflags", "+faststart"], final)
+        lista.unlink(missing_ok=True)
     else:
-        shutil.move(principal, final)
+        principal.replace(final)
+    quadros(final, pasta / "quadros", dur)
     if os.environ.get("CORTES_LEVE"):
         versao_leve(final, pasta / "video_leve.mp4")
-    for lixo in ("audio.wav", "principal.mp4", "comentario.mp4", "comentario.mp3"):
+    for lixo in ("audio.wav", "principal.mp4", "comentario.mp4", "comentario.mp3", "partes.txt"):
         (pasta / lixo).unlink(missing_ok=True)
     for f_ in pasta.glob("fonte.*"):
         f_.unlink()

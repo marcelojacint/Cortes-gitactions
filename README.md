@@ -31,6 +31,28 @@ Os vídeos também ficam como artefato da execução por 7 dias (aba *Actions*).
      conteúdo. A conta usada pode ser bloqueada pelo YouTube; não use a sua conta principal.
 3. Rode **Cortes — coleta diária** em *Actions* para a primeira coleta.
 
+## Rodar no seu PC (obrigatório para baixar do YouTube)
+
+O YouTube bloqueia o download nos servidores do GitHub, mesmo com cookies. Por isso a coleta e a edição rodam
+num runner do GitHub instalado no seu PC (Ubuntu/Debian), que usa a sua internet:
+
+1. Em **Settings → Actions → Runners → New self-hosted runner**, copie o token da linha `./config.sh ... --token`.
+2. No terminal do PC: `curl -fsSL https://raw.githubusercontent.com/marcelojacint/Cortes-gitactions/main/scripts/preparar-pc.sh -o preparar-pc.sh && bash preparar-pc.sh SEU_TOKEN`
+3. Crie a variável de repositório `CORTES_RUNNER` = `self-hosted` (**Settings → Secrets and variables → Actions → Variables**).
+   Sem ela, tudo volta a rodar nos servidores do GitHub.
+
+Jobs que chegam com o PC desligado ficam na fila e rodam quando ele ligar.
+
+## Edição com HyperFrames
+
+Cada corte é editado com o [HyperFrames](https://github.com/heygen-com/hyperframes) (HTML + GSAP renderizado em
+vídeo, versão fixada no workflow): gancho no topo, contexto no canto do vídeo, crédito, legenda palavra a palavra
+com a palavra falada em dourado e o cartão final com o comentário narrado. Tudo fica dentro da área que a interface
+do Shorts deixa livre, conferido por `hyperframes check --safe-zone shorts` antes do render. Se o HyperFrames falhar,
+o corte sai pelo editor antigo (ffmpeg + legenda ASS). O artefato de cada execução traz o vídeo e três quadros
+(`quadros/1-gancho.jpg`, `2-meio.jpg`, `3-fim.jpg`) para conferir sem assistir. Para voltar ao editor antigo:
+um bloco `edicao:` com `editor: ffmpeg` no `config-cortes.yml`.
+
 ## Modo teste
 
 `postagem.modo_teste: true` (padrão) sobe os cortes como **não listados** na hora, para você revisar pela issue.

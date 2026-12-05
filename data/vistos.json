@@ -1,39 +1,4 @@
 {
-  "Kespm4Emuok": {
-    "status": "falhou",
-    "tentativas": 3,
-    "erro": "yt-dlp falhou (1): ERROR: [youtube] Kespm4Emuok: Video unavailable. This content isn’t available.\n"
-  },
-  "8JJq2tGz9wU": {
-    "status": "falhou",
-    "tentativas": 3,
-    "erro": "yt-dlp falhou (1): ERROR: [youtube] 8JJq2tGz9wU: Video unavailable. This content isn’t available.\n"
-  },
-  "_HpRwVEUjyA": {
-    "status": "falhou",
-    "tentativas": 3,
-    "erro": "yt-dlp falhou (1): ERROR: [youtube] _HpRwVEUjyA: This live event will begin in a few moments.\n"
-  },
-  "ia4CE2cZeYU": {
-    "status": "falhou",
-    "tentativas": 3,
-    "erro": "yt-dlp falhou (1): ERROR: [youtube] ia4CE2cZeYU: Video unavailable. This content isn’t available.\n"
-  },
-  "hNiCGAJ_c7c": {
-    "status": "falhou",
-    "tentativas": 3,
-    "erro": "yt-dlp falhou (1): ERROR: [youtube] hNiCGAJ_c7c: Video unavailable. This content isn’t available.\n"
-  },
-  "_Xsxxf5Hkik": {
-    "status": "falhou",
-    "tentativas": 3,
-    "erro": "yt-dlp falhou (1): ERROR: [youtube] _Xsxxf5Hkik: Video unavailable. This content isn’t available.\n"
-  },
-  "ZobhSW-A4Ck": {
-    "status": "falhou",
-    "tentativas": 3,
-    "erro": "yt-dlp falhou (1): ERROR: [youtube] ZobhSW-A4Ck: Video unavailable. This content isn’t available.\n"
-  },
   "ZRsfDsgX_Jo": {
     "status": "velho",
     "data": "2026-12-03"
