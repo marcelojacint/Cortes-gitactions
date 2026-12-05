@@ -386,21 +386,34 @@ def baixar_trecho(c, pasta):
     fim = c["fim"] + 2
     for velho in pasta.glob("fonte.*"):
         velho.unlink()
-    formatos = ["bv*[height<=1080][ext=mp4]+ba[ext=m4a]/bv*[height<=1080]+ba/b[height<=1080]/b",
-                "b[acodec!=none][vcodec!=none][height<=720]/18/b"]      # plano B: arquivo único já com som
+    # Ordem: arquivos https comuns primeiro (o ffmpeg pula direto para o trecho com range requests); depois HLS
+    # (pula por segmento); por último o que houver. Em live longa, um manifesto DASH segmentado faz o ffmpeg
+    # ler tudo desde o início (1h45 de 1080p estourou 20 min na internet de casa).
+    formatos = ["bv*[height<=1080][ext=mp4][protocol=https]+ba[ext=m4a][protocol=https]"
+                "/bv*[height<=1080][protocol=https]+ba[protocol=https]/b[height<=1080][protocol=https]",
+                "b[height<=1080][protocol*=m3u8]/bv*[height<=1080][protocol*=m3u8]+ba[protocol*=m3u8]",
+                "b[acodec!=none][vcodec!=none][height<=720]/18/bv*[height<=1080]+ba/b"]
+    erros = []
     for n, fmt in enumerate(formatos, 1):
         for velho in pasta.glob("fonte*"):
             velho.unlink()
         log(f"  baixando {hms(ini)}–{hms(fim)} de {c['video_id']} (formato {n})")
-        rodar([*ytdlp_base(), "-f", fmt, "--download-sections", f"*{ini:.2f}-{fim:.2f}",
-               "--force-keyframes-at-cuts", "--merge-output-format", "mp4",
-               "-o", str(pasta / "fonte.%(ext)s"), c["url"]], timeout=1500)
+        try:
+            rodar([*ytdlp_base(), "-f", fmt, "--download-sections", f"*{ini:.2f}-{fim:.2f}",
+                   "--force-keyframes-at-cuts", "--merge-output-format", "mp4",
+                   "-o", str(pasta / "fonte.%(ext)s"), c["url"]], timeout=600)
+        except (RuntimeError, subprocess.TimeoutExpired) as e:
+            curto = "demorou mais de 10 min" if isinstance(e, subprocess.TimeoutExpired) else str(e)[-200:]
+            log(f"  formato {n} falhou: {curto}")
+            erros.append(f"formato {n}: {curto}")
+            continue
         arq = escolher_fonte(pasta)
         if arq:
             log(f"  trecho baixado: {arq.name} ({arq.stat().st_size / 1e6:.1f} MB)")
             return arq, ini
-        log(f"  o formato {n} veio sem som: {sorted(f.name for f in pasta.glob('fonte*'))}")
-    raise RuntimeError("o trecho baixado não tem áudio")
+        log(f"  formato {n} veio sem som: {sorted(f.name for f in pasta.glob('fonte*'))}")
+        erros.append(f"formato {n}: sem áudio")
+    raise RuntimeError("não consegui baixar o trecho com som (" + "; ".join(erros) + ")")
 
 
 def streams(arq):
