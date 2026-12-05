@@ -53,10 +53,16 @@ o corte sai pelo editor antigo (ffmpeg + legenda ASS). O artefato de cada execu�
 (`quadros/1-gancho.jpg`, `2-meio.jpg`, `3-fim.jpg`) para conferir sem assistir. Para voltar ao editor antigo:
 um bloco `edicao:` com `editor: ffmpeg` no `config-cortes.yml`.
 
-## Modo teste
+## Visibilidade dos cortes (`postagem.visibilidade` no `config-cortes.yml`)
 
-`postagem.modo_teste: true` (padrão) sobe os cortes como **não listados** na hora, para você revisar pela issue.
-Quando estiver bom, mude para `false`: os cortes passam a ser agendados como públicos nos `horarios`.
+- `privado` (atual): o corte sobe **privado**; você confere no YouTube Studio e muda para público os que aprovar.
+  A issue de cada dia traz os links e o atalho para o Studio.
+- `nao_listado`: sobe não listado, para assistir pelo link antes de publicar.
+- `agendado`: sobe agendado e vira público sozinho nos `horarios` (17:00, 19:00, 21:00).
+- `publico`: já sobe público.
+
+Para tornar públicos cortes que já subiram: rode o workflow **Cortes — cortar, legendar e postar** em *Actions* com
+`publicar_ids` = IDs do YouTube separados por vírgula (ou `todos`).
 
 ## Quem pode ser cortado (`fontes` no `config-cortes.yml`)
 

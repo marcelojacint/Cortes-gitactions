@@ -830,11 +830,26 @@ def conferir_canal(token, cfg):
                            "Gere o refresh token escolhendo o canal de cortes.")
 
 
+ROTULO_VIS = {"privado": "privado", "nao_listado": "não listado", "agendado": "agendado", "publico": "público"}
+
+
+def modo_postagem(cfg):
+    """postagem.visibilidade: privado (você publica no Studio), nao_listado, agendado (público nos horários)
+    ou publico (na hora). Sem a chave, vale o antigo modo_teste (true = nao_listado, false = agendado)."""
+    post = cfg.get("postagem", {})
+    v = str(post.get("visibilidade", "")).strip().lower().replace("ã", "a").replace("ú", "u").replace(" ", "_")
+    if v in ROTULO_VIS:
+        return v
+    return "nao_listado" if post.get("modo_teste", True) else "agendado"
+
+
 def enviar_video(token, caminho, meta, cfg, publicar_em, agora=False):
-    teste = cfg["postagem"].get("modo_teste", True)
-    if agora:
+    modo = "publico" if agora else modo_postagem(cfg)
+    if modo == "publico":
         status = {"privacyStatus": "public"}
-    elif teste:
+    elif modo == "privado":
+        status = {"privacyStatus": "private"}
+    elif modo == "nao_listado":
         status = {"privacyStatus": "unlisted"}
     elif publicar_em:
         status = {"privacyStatus": "private",
@@ -901,11 +916,10 @@ def postar(cfg):
                 det = e.read()[:300] if isinstance(e, urllib.error.HTTPError) else e
                 log(f"{rot['data']} corte {i}: envio falhou ({det}); tenta de novo na próxima execução.")
                 continue
-            ja = bool(rot.get("publicar_agora"))
-            no_ar = agora if (ja or post.get("modo_teste", True)) else quando
+            modo = "publico" if rot.get("publicar_agora") else modo_postagem(cfg)
+            no_ar = quando if modo == "agendado" else agora
             c.update({"youtube_id": vid, "youtube": f"https://youtube.com/shorts/{vid}",
-                      "no_ar": no_ar.isoformat(timespec="minutes"),
-                      "visibilidade": "público" if ja else ("não listado" if post.get("modo_teste", True) else "agendado")})
+                      "no_ar": no_ar.isoformat(timespec="minutes"), "visibilidade": ROTULO_VIS[modo]})
             prod.setdefault("cortes", []).append({
                 "data": rot["data"], "video_id": c["video_id"], "ini": c["ini"], "fim": c["fim"],
                 "fonte": c["fonte"], "titulo": c["titulo"], "youtube_id": vid, "no_ar": c["no_ar"]})
@@ -913,14 +927,20 @@ def postar(cfg):
             salvar_json(ARQ_PROD, prod)
             enviados.append(c)
             log(f"{rot['data']} corte {i}: https://youtube.com/shorts/{vid} — {c['visibilidade']}"
-                + ("" if post.get("modo_teste", True) else f", público em {quando.strftime('%d/%m %H:%M')}"))
+                + (f", público em {quando.strftime('%d/%m %H:%M')}" if modo == "agendado" else ""))
         if enviados and os.environ.get("GH_TOKEN"):
-            teste = post.get("modo_teste", True)
-            corpo = ("Cortes enviados ao YouTube" + (" como **não listados** (modo teste): assista e, se estiver "
-                     "bom, mude `postagem.modo_teste` para `false` no config-cortes.yml." if teste else
-                     " e agendados.") + "\n\n" +
+            modo = modo_postagem(cfg)
+            intro = {
+                "privado": " como **privados**: confira no YouTube Studio e mude para público os que aprovar.",
+                "nao_listado": " como **não listados**: assista e publique os que aprovar.",
+                "agendado": " e agendados como públicos.",
+                "publico": " e já estão públicos.",
+            }[modo]
+            corpo = ("Cortes enviados ao YouTube" + intro + "\n\n" +
                      "\n".join(f"- **{c['titulo']}** — {c['youtube']} ({c['fonte']}, {hms(c['ini'])}–{hms(c['fim'])})"
-                               + ("" if teste else f" · no ar {c['no_ar'][11:16]}") for c in enviados))
+                               + (f" · no ar {c['no_ar'][11:16]}" if modo == "agendado" else "") for c in enviados)
+                     + "\n\nEditar no Studio: https://studio.youtube.com/channel/" + cfg["canal"]["youtube_id"]
+                     + "/videos/short")
             try:
                 gh("issue", "create", "--repo", REPO, "--title", f"✂️ Cortes de {rot['data']}", "--body", corpo)
             except RuntimeError as e:

@@ -56,7 +56,7 @@ cortes:
 
 postagem:
   ativa: true
-  modo_teste: false        # true: sobe como NÃO LISTADO na hora, para revisão. false: agenda nos horários abaixo, público.
+  visibilidade: "privado"  # privado: sobe privado e o Marcelo publica no Studio | nao_listado | agendado (público nos horários) | publico (na hora)
   horarios: ["17:00", "19:00", "21:00"]
   categoria: "22"          # Pessoas e blogs
 
