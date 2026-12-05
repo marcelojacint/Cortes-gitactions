@@ -30,5 +30,37 @@
   "a_P9ULCIRBA": {
     "status": "velho",
     "data": "2026-12-03"
+  },
+  "Kespm4Emuok": {
+    "status": "ok",
+    "data": "2026-12-04",
+    "fonte": "Pablo Marçal"
+  },
+  "8JJq2tGz9wU": {
+    "status": "ok",
+    "data": "2026-12-04",
+    "fonte": "Pablo Marçal"
+  },
+  "_HpRwVEUjyA": {
+    "status": "falhou",
+    "tentativas": 1,
+    "erro": "yt-dlp falhou (1): ERROR: [youtube] _HpRwVEUjyA: This live event will begin in a few moments.\n"
+  },
+  "ia4CE2cZeYU": {
+    "status": "ok",
+    "data": "2026-12-04",
+    "fonte": "Pablo Marçal"
+  },
+  "hNiCGAJ_c7c": {
+    "status": "longo",
+    "data": "2026-12-04"
+  },
+  "_Xsxxf5Hkik": {
+    "status": "longo",
+    "data": "2026-12-04"
+  },
+  "ZobhSW-A4Ck": {
+    "status": "longo",
+    "data": "2026-12-04"
   }
 }
