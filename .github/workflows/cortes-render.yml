@@ -37,6 +37,7 @@ jobs:
       HYPERFRAMES_NO_TELEMETRY: "1"
       HYPERFRAMES_SKIP_SKILLS: "1"
       HYPERFRAMES_NO_UPDATE_CHECK: "1"
+      PYTHONUNBUFFERED: "1"           # log ao vivo (sem isso o progresso só aparece no fim)
     steps:
       - uses: actions/checkout@v5
 
