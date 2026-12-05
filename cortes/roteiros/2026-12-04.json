@@ -24,7 +24,9 @@
         "mentalidade",
         "marketing",
         "negócios"
-      ]
+      ],
+      "falhas": 1,
+      "erro": "txt', '-f', 'bv*[height<=1080][ext=mp4]+ba[ext=m4a]/bv*[height<=1080]+ba/b[height<=1080]/b', '--download-sections', '*6301.50-6345.80', '--force-keyframes-at-cuts', '--merge-output-format', 'mp4', '-o', '/home/marcelo-estudo/actions-runner-cortes/_work/Cortes-gitactions/Cortes-gitactions/saida/2026-12-04/1/fonte.%(ext)s', 'https://www.youtube.com/watch?v=Kespm4Emuok']' timed out after 1200 seconds"
     },
     {
       "video_id": "ia4CE2cZeYU",
@@ -47,7 +49,9 @@
         "prioridades",
         "produtividade",
         "desenvolvimento pessoal"
-      ]
+      ],
+      "falhas": 1,
+      "erro": "aturation=0.8[bg];[0:v]scale=1080:-2,crop=1080:min(ih\\,608)[fg];[bg][fg]overlay=(W-w)/2:656,fps=30,ass='/home/marcelo-estudo/actions-runner-cortes/_work/Cortes-gitactions/Cortes-gitactions/saida/2026-12-04/2/legenda.ass':fontsdir='/usr/share/fonts',format=yuv420p[v];[0:a]loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000[a] matches no streams.\nError binding filtergraph inputs/outputs: Invalid argument\n"
     },
     {
       "video_id": "ia4CE2cZeYU",
@@ -70,7 +74,9 @@
         "negócios",
         "mentalidade",
         "vencedor"
-      ]
+      ],
+      "falhas": 1,
+      "erro": "aturation=0.8[bg];[0:v]scale=1080:-2,crop=1080:min(ih\\,608)[fg];[bg][fg]overlay=(W-w)/2:656,fps=30,ass='/home/marcelo-estudo/actions-runner-cortes/_work/Cortes-gitactions/Cortes-gitactions/saida/2026-12-04/3/legenda.ass':fontsdir='/usr/share/fonts',format=yuv420p[v];[0:a]loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000[a] matches no streams.\nError binding filtergraph inputs/outputs: Invalid argument\n"
     }
   ]
 }
