@@ -97,9 +97,21 @@ def cookies_ytdlp():
     txt = os.environ.get("YT_COOKIES", "").strip()
     if not txt:
         return []
+    # Aceita o arquivo colado de qualquer jeito: com ou sem o cabeçalho, com TAB ou com espaços
+    # entre as colunas (copiar de um chat troca TAB por espaços e o yt-dlp recusa a linha).
+    linhas = ["# Netscape HTTP Cookie File"]
+    for bruta in txt.splitlines():
+        lin = bruta.strip()
+        if not lin or (lin.startswith("#") and not lin.startswith("#HttpOnly_")):
+            continue
+        partes = lin.split()
+        if len(partes) < 6:
+            continue
+        valor = " ".join(partes[6:]) if len(partes) > 6 else ""
+        linhas.append("\t".join(partes[:6] + [valor]))
     arq = DIR_TMP / "cookies.txt"
     arq.parent.mkdir(parents=True, exist_ok=True)
-    arq.write_text(txt + "\n", encoding="utf-8")
+    arq.write_text("\n".join(linhas) + "\n", encoding="utf-8")
     return ["--cookies", str(arq)]
 
 
