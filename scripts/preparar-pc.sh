@@ -52,8 +52,19 @@ echo "== 2/3 Runner do GitHub em $DIR =="
 mkdir -p "$DIR"
 cd "$DIR"
 if [ ! -f ./config.sh ]; then
-  VERSAO=$(curl -fsSL https://api.github.com/repos/actions/runner/releases/latest \
-           | grep -m1 '"tag_name"' | sed -E 's/.*"v([^"]+)".*/\1/')
+  # versão mais nova do runner, sem "| grep -m1" (fecha o pipe cedo e o curl falha com erro 23)
+  VERSAO=""
+  URL_FINAL=$(curl -fsSLI -o /dev/null -w '%{url_effective}' https://github.com/actions/runner/releases/latest || true)
+  if [[ "$URL_FINAL" =~ /tag/v([0-9][0-9.]*)$ ]]; then
+    VERSAO="${BASH_REMATCH[1]}"
+  else
+    JSON=$(curl -fsSL https://api.github.com/repos/actions/runner/releases/latest || true)
+    if [[ "$JSON" =~ \"tag_name\":[[:space:]]*\"v([0-9][0-9.]*)\" ]]; then
+      VERSAO="${BASH_REMATCH[1]}"
+    fi
+  fi
+  [ -n "$VERSAO" ] || { echo "Não consegui descobrir a versão do runner. Avise o Claude."; exit 1; }
+  echo "-- Runner v$VERSAO"
   ARQ=x64
   case "$(uname -m)" in aarch64|arm64) ARQ=arm64 ;; esac
   curl -fsSL -o runner.tar.gz \
