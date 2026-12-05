@@ -34,7 +34,7 @@ Os vídeos também ficam como artefato da execução por 7 dias (aba *Actions*).
 ## Rodar no seu PC (obrigatório para baixar do YouTube)
 
 O YouTube bloqueia o download nos servidores do GitHub, mesmo com cookies. Por isso a coleta e a edição rodam
-num runner do GitHub instalado no seu PC (Ubuntu/Debian), que usa a sua internet:
+num runner do GitHub instalado no seu PC (Fedora ou Ubuntu/Debian), que usa a sua internet:
 
 1. Em **Settings → Actions → Runners → New self-hosted runner**, copie o token da linha `./config.sh ... --token`.
 2. No terminal do PC: `curl -fsSL https://raw.githubusercontent.com/marcelojacint/Cortes-gitactions/main/scripts/preparar-pc.sh -o preparar-pc.sh && bash preparar-pc.sh SEU_TOKEN`

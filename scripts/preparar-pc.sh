@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Prepara este PC (Ubuntu/Debian) para rodar a coleta e a edição dos cortes do Corte de Mestre.
+# Prepara este PC (Fedora ou Ubuntu/Debian) para rodar a coleta e a edição dos cortes do Corte de Mestre.
 # O YouTube bloqueia o download nos servidores do GitHub; aqui o GitHub Actions usa a sua internet.
 #
 # Uso:  bash preparar-pc.sh <TOKEN>
@@ -17,11 +17,35 @@ if [ -z "$TOKEN" ]; then
   exit 1
 fi
 
+tem_x264() { command -v ffmpeg >/dev/null && ffmpeg -hide_banner -encoders 2>/dev/null | grep -q libx264; }
+
 echo "== 1/3 Programas do sistema (pede a sua senha do sudo) =="
-sudo apt-get update -qq
-sudo apt-get install -y ffmpeg fonts-inter fonts-dejavu-core python3-venv python3-pip git curl tar \
-  libnss3 libatk-bridge2.0-0 libgbm1 libxkbcommon0 libxcomposite1 libxdamage1 libxrandr2 libpango-1.0-0
-sudo apt-get install -y libasound2t64 2>/dev/null || sudo apt-get install -y libasound2 || true
+if command -v dnf >/dev/null; then
+  # Fedora
+  sudo dnf install -y git curl tar python3 python3-pip rsms-inter-fonts dejavu-sans-fonts \
+    nss atk at-spi2-atk libdrm libxkbcommon libXcomposite libXdamage libXrandr mesa-libgbm pango alsa-lib cups-libs
+  if ! tem_x264; then
+    # o ffmpeg do Fedora (ffmpeg-free) não tem o codificador H.264 (libx264); o completo vem do RPM Fusion
+    echo "-- Ativando o RPM Fusion (free) para o ffmpeg completo, com H.264"
+    sudo dnf install -y "https://mirrors.rpmfusion.org/free/fedora/rpmfusion-free-release-$(rpm -E %fedora).noarch.rpm"
+    if rpm -q ffmpeg-free >/dev/null 2>&1; then
+      sudo dnf swap -y ffmpeg-free ffmpeg --allowerasing
+    else
+      sudo dnf install -y ffmpeg --allowerasing
+    fi
+  fi
+elif command -v apt-get >/dev/null; then
+  # Ubuntu / Debian
+  sudo apt-get update -qq
+  sudo apt-get install -y ffmpeg fonts-inter fonts-dejavu-core python3-venv python3-pip git curl tar \
+    libnss3 libatk-bridge2.0-0 libgbm1 libxkbcommon0 libxcomposite1 libxdamage1 libxrandr2 libpango-1.0-0
+  sudo apt-get install -y libasound2t64 2>/dev/null || sudo apt-get install -y libasound2 || true
+else
+  echo "Não reconheci o gerenciador de pacotes (nem dnf nem apt). Instale ffmpeg (com libx264), python3 e git."
+  exit 1
+fi
+tem_x264 || { echo "O ffmpeg instalado não tem libx264. Pare aqui e avise o Claude."; exit 1; }
+python3 -m venv --help >/dev/null || { echo "Falta o módulo venv do Python."; exit 1; }
 
 echo "== 2/3 Runner do GitHub em $DIR =="
 mkdir -p "$DIR"
@@ -37,13 +61,25 @@ if [ ! -f ./config.sh ]; then
   rm runner.tar.gz
   sudo ./bin/installdependencies.sh || true
 fi
-./config.sh --unattended --replace --url "$REPO_URL" --token "$TOKEN" \
-  --name "$(hostname)-cortes" --labels cortes
+if [ ! -f .runner ]; then
+  ./config.sh --unattended --replace --url "$REPO_URL" --token "$TOKEN" \
+    --name "$(hostname)-cortes" --labels cortes
+else
+  echo "-- Este PC já está registrado; pulando o config.sh"
+fi
 
 echo "== 3/3 Serviço: o runner liga sozinho junto com o PC =="
-sudo ./svc.sh install "$USER"
+if [ ! -f .service ]; then
+  sudo ./svc.sh install "$USER"
+fi
+# Fedora com SELinux: o systemd não executa scripts da pasta pessoal sem este rótulo (erro 203/EXEC)
+if command -v getenforce >/dev/null && [ "$(getenforce)" = "Enforcing" ]; then
+  sudo chcon -t bin_t "$DIR/runsvc.sh" || true
+fi
+sudo ./svc.sh stop >/dev/null 2>&1 || true
 sudo ./svc.sh start
-sudo ./svc.sh status | head -5 || true
+sleep 3
+sudo ./svc.sh status | head -6 || true
 
 echo
 echo "Pronto. O PC aparece como 'Idle' em $REPO_URL/settings/actions/runners"
