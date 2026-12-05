@@ -386,13 +386,45 @@ def baixar_trecho(c, pasta):
     fim = c["fim"] + 2
     for velho in pasta.glob("fonte.*"):
         velho.unlink()
-    rodar([*ytdlp_base(), "-f", "bv*[height<=1080][ext=mp4]+ba[ext=m4a]/bv*[height<=1080]+ba/b[height<=1080]/b",
-           "--download-sections", f"*{ini:.2f}-{fim:.2f}", "--force-keyframes-at-cuts",
-           "--merge-output-format", "mp4", "-o", str(pasta / "fonte.%(ext)s"), c["url"]], timeout=1200)
-    arqs = sorted(pasta.glob("fonte.*"))
-    if not arqs:
-        raise RuntimeError("o yt-dlp não gerou o arquivo do trecho")
-    return arqs[0], ini
+    formatos = ["bv*[height<=1080][ext=mp4]+ba[ext=m4a]/bv*[height<=1080]+ba/b[height<=1080]/b",
+                "b[acodec!=none][vcodec!=none][height<=720]/18/b"]      # plano B: arquivo único já com som
+    for n, fmt in enumerate(formatos, 1):
+        for velho in pasta.glob("fonte*"):
+            velho.unlink()
+        log(f"  baixando {hms(ini)}–{hms(fim)} de {c['video_id']} (formato {n})")
+        rodar([*ytdlp_base(), "-f", fmt, "--download-sections", f"*{ini:.2f}-{fim:.2f}",
+               "--force-keyframes-at-cuts", "--merge-output-format", "mp4",
+               "-o", str(pasta / "fonte.%(ext)s"), c["url"]], timeout=1500)
+        arq = escolher_fonte(pasta)
+        if arq:
+            log(f"  trecho baixado: {arq.name} ({arq.stat().st_size / 1e6:.1f} MB)")
+            return arq, ini
+        log(f"  o formato {n} veio sem som: {sorted(f.name for f in pasta.glob('fonte*'))}")
+    raise RuntimeError("o trecho baixado não tem áudio")
+
+
+def streams(arq):
+    out = rodar(["ffprobe", "-v", "error", "-show_entries", "stream=codec_type", "-of", "csv=p=0", str(arq)])
+    return {t.strip() for t in out.split() if t.strip()}
+
+
+def escolher_fonte(pasta):
+    """O arquivo do trecho com vídeo e áudio. O yt-dlp pode deixar as partes (fonte.f137.mp4, fonte.f140.m4a)
+    ao lado do arquivo juntado; se só houver as partes, junta aqui."""
+    arqs = sorted(pasta.glob("fonte*"), key=lambda a: (a.name != "fonte.mp4", a.name))
+    tipos = {a: streams(a) for a in arqs if a.stat().st_size > 1000}
+    for a, t in tipos.items():
+        if {"video", "audio"} <= t:
+            return a
+    vid = next((a for a, t in tipos.items() if "video" in t), None)
+    aud = next((a for a, t in tipos.items() if t == {"audio"}), None)
+    if vid and aud:
+        junto = pasta / "fonte_junto.mp4"
+        rodar(["ffmpeg", "-y", "-v", "error", "-i", str(vid), "-i", str(aud), "-map", "0:v:0", "-map", "1:a:0",
+               "-c", "copy", str(junto)])
+        if {"video", "audio"} <= streams(junto):
+            return junto
+    return None
 
 
 def duracao(arq):
@@ -407,7 +439,13 @@ def palavras_whisper(wav):
         return None
     try:
         modelo = WhisperModel(os.environ.get("WHISPER_MODELO", "small"), device="cpu", compute_type="int8")
-        segs, _ = modelo.transcribe(str(wav), language="pt", word_timestamps=True, vad_filter=True,
+        # passa o áudio já decodificado: o faster-whisper abre arquivos com o PyAV, e versões novas do PyAV
+        # recusam o parâmetro que ele usa ("unexpected keyword argument 'metadata_errors'")
+        import wave
+        import numpy as np
+        with wave.open(str(wav), "rb") as w:
+            audio = np.frombuffer(w.readframes(w.getnframes()), np.int16).astype(np.float32) / 32768.0
+        segs, _ = modelo.transcribe(audio, language="pt", word_timestamps=True, vad_filter=True,
                                     beam_size=1, condition_on_previous_text=False)
         pal = [(w.start, w.end, w.word.strip()) for s in segs for w in (s.words or []) if w.word.strip()]
         return pal or None
@@ -602,7 +640,7 @@ def renderizar_corte_hf(c, cfg, pasta, fonte, desloc, dur, w_fg, vw, vh, palavra
     for lixo in ("audio.wav", "base.mp4", "comentario.mp3"):
         (pasta / lixo).unlink(missing_ok=True)
     shutil.rmtree(proj, ignore_errors=True)
-    for f_ in pasta.glob("fonte.*"):
+    for f_ in pasta.glob("fonte*"):
         f_.unlink()
     log(f"  editado no HyperFrames: {d_final:.1f}s")
     return final, d_final
@@ -669,7 +707,7 @@ def renderizar_corte(c, cfg, pasta):
         versao_leve(final, pasta / "video_leve.mp4")
     for lixo in ("audio.wav", "principal.mp4", "comentario.mp4", "comentario.mp3", "partes.txt"):
         (pasta / lixo).unlink(missing_ok=True)
-    for f_ in pasta.glob("fonte.*"):
+    for f_ in pasta.glob("fonte*"):
         f_.unlink()
     return final, duracao(final)
 
