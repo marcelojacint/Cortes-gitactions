@@ -17,7 +17,8 @@ if [ -z "$TOKEN" ]; then
   exit 1
 fi
 
-tem_x264() { command -v ffmpeg >/dev/null && ffmpeg -hide_banner -encoders 2>/dev/null | grep -q libx264; }
+# lê a lista inteira antes de procurar: "| grep -q" fecha o pipe cedo e, com pipefail, dá falso negativo
+tem_x264() { command -v ffmpeg >/dev/null && [[ "$(ffmpeg -hide_banner -encoders 2>/dev/null)" == *libx264* ]]; }
 
 echo "== 1/3 Programas do sistema (pede a sua senha do sudo) =="
 if command -v dnf >/dev/null; then
