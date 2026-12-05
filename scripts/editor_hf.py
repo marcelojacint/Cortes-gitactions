@@ -21,7 +21,7 @@ from pathlib import Path
 W, H, FPS = 1080, 1920, 30
 Y_VIDEO = 520
 SEGURA_X0, SEGURA_X1, SEGURA_X1_BAIXO = 120, 888, 780
-LEG_BASE = 1240                      # borda de baixo da legenda (limite do Shorts: 1248)
+LEG_BASE = 1226                      # borda de baixo da legenda (limite do Shorts: 1248; folga p/ o "pulo")
 OURO = "#FFD700"
 GSAP_CDN = "https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"
 GSAP_TAG = '<script src="assets/gsap.min.js"></script>'
@@ -87,18 +87,34 @@ def grupos_legenda(palavras, dur, por_tela):
     for i, g in enumerate(grupos):
         ini = max(0.12, g[0][0] - 0.05) if i == 0 else g[0][0]
         prox = grupos[i + 1][0][0] if i + 1 < len(grupos) else dur
-        fim = min(dur, max(g[-1][1] + 0.25, ini + 0.3), prox) if i + 1 < len(grupos) else min(dur, g[-1][1] + 0.6)
+        fim = (min(dur, max(g[-1][1] + 0.25, ini + 0.3), prox - 0.04) if i + 1 < len(grupos)
+               else min(dur, g[-1][1] + 0.6))
         if fim - ini >= 0.15:
             saida.append({"ini": round(ini, 3), "fim": round(fim, 3),
                           "palavras": [{"ini": round(a, 3), "fim": round(b, 3), "texto": w} for a, b, w in g]})
     return saida
 
 
+def linhas_gancho(texto):
+    """1 linha se couber; senão as 2 linhas mais equilibradas (nunca 3: o gancho tem de caber acima do vídeo)."""
+    palavras = texto.split()
+    if len(texto) <= 16 or len(palavras) < 2:
+        return [texto]
+    melhor = None
+    for k in range(1, len(palavras)):
+        a, b = " ".join(palavras[:k]), " ".join(palavras[k:])
+        custo = max(len(a), len(b))
+        if melhor is None or custo < melhor[0]:
+            melhor = (custo, [a, b])
+    return melhor[1]
+
+
 def _cartelas(c, cfg, dur, h_video):
     marca = _e(cfg["canal"]["nome"].upper())
-    linhas = _quebrar(c["gancho"].upper(), 18)[:3]
+    linhas = linhas_gancho(c["gancho"].upper())
     largura = SEGURA_X1 - SEGURA_X0
-    tg = min(_tam(l, largura, 84, 52) for l in linhas)
+    altura = Y_VIDEO - 346 - 30            # do topo do gancho até a barra dourada, acima do vídeo
+    tg = int(min(min(_tam(l, largura, 84, 40) for l in linhas), altura / (1.08 * len(linhas))) // 2 * 2)
     gancho = "".join(f'<span class="g-linha">{_e(l)}</span>' for l in linhas)
     ctx = _e(c.get("contexto", ""))
     cred = _e(f"Fonte: {c.get('canal') or c.get('fonte', '')} · link na descrição")
@@ -166,14 +182,20 @@ def _legendas(grupos, cfg):
         blocos.append(f'<div id="lg{i}" class="grupo" style="font-size:{tam}px">{spans}</div>')
         a, b = g["ini"], g["fim"]
         js.append(f'tl.set("#lg{i}", {{ visibility: "visible" }}, {a});')
-        js.append(f'tl.fromTo("#lg{i}", {{ opacity: 0, y: 14 }}, {{ opacity: 1, y: 0, duration: 0.12, ease: "power2.out" }}, {a});')
+        entra = round(min(0.12, (b - a) / 3), 3)
+        js.append(f'tl.fromTo("#lg{i}", {{ opacity: 0, y: 14 }}, {{ opacity: 1, y: 0, duration: {entra}, ease: "power2.out" }}, {a});')
         for j, p in enumerate(g["palavras"]):
             fim_w = g["palavras"][j + 1]["ini"] if j + 1 < len(g["palavras"]) else b
-            js.append(f'tl.set("#lg{i}w{j}", {{ color: "{ouro}" }}, {max(a, p["ini"])});')
-            js.append(f'tl.fromTo("#lg{i}w{j}", {{ scale: 1 }}, {{ scale: 1.08, duration: 0.08, ease: "power2.out" }}, {max(a, p["ini"])});')
+            t0 = max(a, p["ini"])
+            fim_w = max(fim_w, t0 + 0.02)
+            pulo = round(min(0.08, (fim_w - t0) * 0.7), 3)
+            js.append(f'tl.set("#lg{i}w{j}", {{ color: "{ouro}" }}, {t0});')
+            if pulo >= 0.02:
+                js.append(f'tl.fromTo("#lg{i}w{j}", {{ scale: 1 }}, {{ scale: 1.08, duration: {pulo}, ease: "power2.out" }}, {t0});')
             if fim_w < b:
-                js.append(f'tl.set("#lg{i}w{j}", {{ color: "{branco}", scale: 1 }}, {fim_w});')
-        js.append(f'tl.to("#lg{i}", {{ opacity: 0, duration: 0.1, ease: "power2.in" }}, {max(a, b - 0.1):.3f});')
+                js.append(f'tl.set("#lg{i}w{j}", {{ color: "{branco}", scale: 1 }}, {round(fim_w, 3)});')
+        saida = round(min(0.1, max(0.02, (b - a) / 4)), 3)
+        js.append(f'tl.to("#lg{i}", {{ opacity: 0, duration: {saida}, ease: "power2.in" }}, {max(a + entra, b - saida):.3f});')
         js.append(f'tl.set("#lg{i}", {{ opacity: 0, visibility: "hidden" }}, {b});')
     return f"""<template>
   {{GSAP}}
@@ -181,6 +203,7 @@ def _legendas(grupos, cfg):
     #root {{ position: absolute; inset: 0; font-family: "Inter", sans-serif; }}
     .grupo {{ position: absolute; left: {SEGURA_X0}px; width: {largura}px; bottom: {H - LEG_BASE}px;
       text-align: center; font-weight: 900; line-height: 1.1; color: {branco}; opacity: 0; visibility: hidden;
+      white-space: nowrap;
       overflow: visible; text-shadow: 0 5px 0 rgba(0,0,0,.65), 0 0 18px rgba(0,0,0,.55); }}
     .grupo .w {{ display: inline-block; }}
     .grupo .w + .w {{ margin-left: .16em; }}
