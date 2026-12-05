@@ -1,0 +1,62 @@
+name: Vozes — amostras
+
+# Gera o mesmo trecho de autoajuda em várias vozes sintéticas para escolher a voz dos vídeos longos.
+# Roda no PC do Marcelo: os arquivos ficam em ~/Música/vozes-corte-de-mestre (abra ouvir.html).
+# As vozes do Gemini só entram com o secret GEMINI_API_KEY (chave grátis do Google AI Studio).
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  PYTHONUNBUFFERED: "1"
+  HYPERFRAMES_NO_TELEMETRY: "1"
+  HYPERFRAMES_SKIP_SKILLS: "1"
+  HYPERFRAMES_NO_UPDATE_CHECK: "1"
+
+jobs:
+  amostras:
+    runs-on: ${{ vars.CORTES_RUNNER || 'ubuntu-24.04' }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        if: ${{ runner.environment == 'github-hosted' }}
+        with:
+          python-version: "3.12"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Instalar dependências
+        run: |
+          if [ "${{ runner.environment }}" != "github-hosted" ]; then
+            python3 -m venv "$HOME/.cortes-venv"
+            export PATH="$HOME/.cortes-venv/bin:$PATH"
+            echo "$HOME/.cortes-venv/bin" >> "$GITHUB_PATH"
+          else
+            sudo apt-get install -y -qq ffmpeg > /dev/null
+          fi
+          python -m pip install -q -U edge-tts
+          npm install -g --no-fund --no-audit hyperframes@0.10.15 > /dev/null
+          echo "HYPERFRAMES_BIN=$(npm prefix -g)/bin/hyperframes" >> "$GITHUB_ENV"
+
+      - name: Gerar amostras
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: python scripts/amostras_voz.py
+
+      - name: Guardar as amostras (artefato)
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: vozes-${{ github.run_number }}
+          path: |
+            ~/Música/vozes-corte-de-mestre
+            ~/Music/vozes-corte-de-mestre
+            ~/vozes-corte-de-mestre
+          if-no-files-found: ignore
+          retention-days: 14
