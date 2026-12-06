@@ -24,7 +24,13 @@
         "crescimento profissional",
         "storytelling",
         "networking"
-      ]
+      ],
+      "renderizado": true,
+      "duracao_final": 50.1,
+      "youtube_id": "ufChqN-QBX8",
+      "youtube": "https://youtube.com/shorts/ufChqN-QBX8",
+      "no_ar": "2026-12-06T12:21-03:00",
+      "visibilidade": "privado"
     },
     {
       "video_id": "ia4CE2cZeYU",
@@ -48,7 +54,13 @@
         "crescimento profissional",
         "mentalidade",
         "negócios"
-      ]
+      ],
+      "renderizado": true,
+      "duracao_final": 51.6,
+      "youtube_id": "3SLdcwuEQ-c",
+      "youtube": "https://youtube.com/shorts/3SLdcwuEQ-c",
+      "no_ar": "2026-12-06T12:21-03:00",
+      "visibilidade": "privado"
     },
     {
       "video_id": "Kespm4Emuok",
@@ -72,7 +84,13 @@
         "faturamento",
         "empreendedorismo",
         "negócios"
-      ]
+      ],
+      "renderizado": true,
+      "duracao_final": 60.7,
+      "youtube_id": "OGvrUHQnfHY",
+      "youtube": "https://youtube.com/shorts/OGvrUHQnfHY",
+      "no_ar": "2026-12-06T12:21-03:00",
+      "visibilidade": "privado"
     }
   ]
 }
