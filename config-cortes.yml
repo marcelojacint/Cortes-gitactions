@@ -60,6 +60,31 @@ postagem:
   horarios: ["17:00", "19:00", "21:00"]
   categoria: "22"          # Pessoas e blogs
 
+longos:                     # vídeos longos de autoajuda (scripts/longos.py, workflow "Longos — narrar, montar e postar")
+  por_semana: 3              # a tarefa do Claude escreve um roteiro na segunda, quarta e sexta
+  palavras: [1100, 1900]     # narração de ≈ 8 a 13 min
+  blocos: [8, 20]            # cada bloco: frase-chave na tela + o texto que o locutor fala
+  horario: "20:00"           # só vale com postagem.visibilidade = agendado
+  categoria: "22"
+  fps: 25
+  qualidade: "delivery"
+  musica: ""                 # opcional: trilha livre de direitos no repositório (ex.: assets/musica/trilha.mp3)
+  volume_musica: 0.08
+  voz:
+    provedor: "gemini"       # gemini (precisa do secret GEMINI_API_KEY) ou edge (voz Microsoft)
+    gemini_voz: "Orus"       # masculina, firme; outras para comparar nas amostras: Charon, Alnilam, Algenib, Iapetus
+    gemini_modelos: ["gemini-3.1-flash-tts-preview", "gemini-2.5-flash-preview-tts", "gemini-2.5-pro-preview-tts"]
+    estilo: >-
+      Narre como um locutor brasileiro experiente, em português do Brasil: voz masculina grave, firme e imponente,
+      mas natural, como uma pessoa real falando com convicção. Ritmo pausado, pausas naturais entre as frases,
+      ênfase nas palavras importantes. Não imite nenhuma pessoa real e leia somente o texto abaixo.
+    intervalo_s: 21          # espera entre pedidos (limite grátis do Gemini por minuto)
+    esperar_chave: true      # sem GEMINI_API_KEY o vídeo espera a chave em vez de sair com a voz reserva
+    reserva:                 # usada só se o Gemini falhar 3 vezes seguidas
+      nome: "pt-BR-AntonioNeural"
+      velocidade: "-12%"
+      tom: "-10Hz"
+
 voz:                        # comentário narrado opcional no fim de cada corte
   nome: "pt-BR-AntonioNeural"
   velocidade: "+8%"

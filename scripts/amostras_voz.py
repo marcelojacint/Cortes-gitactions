@@ -26,6 +26,12 @@ TEXTO = ("Existe um momento na vida em que você percebe que esperar não é mai
 
 ESTILO = ("Leia como um locutor clássico brasileiro: voz grave, pausada e calorosa, tom solene e acolhedor, "
           "com pausas naturais entre as frases, sem pressa. Não imite nenhuma pessoa real.")
+try:  # o mesmo estilo dos vídeos longos (config-cortes.yml → longos.voz.estilo), para ouvir o que vai ao ar
+    import yaml
+    ESTILO = yaml.safe_load((Path(__file__).resolve().parent.parent / "config-cortes.yml").read_text(
+        encoding="utf-8"))["longos"]["voz"]["estilo"].strip() or ESTILO
+except Exception:  # noqa: BLE001
+    pass
 
 # (arquivo, rótulo, voz do edge-tts, velocidade, tom)
 EDGE = [
@@ -43,11 +49,12 @@ KOKORO = [
 ]
 GEMINI = [  # vozes masculinas graves do Gemini TTS, com o estilo pedido por texto
     ("10-gemini-charon", "Gemini TTS Charon, estilo locutor (Google)", "Charon"),
-    ("11-gemini-orus", "Gemini TTS Orus, estilo locutor (Google)", "Orus"),
+    ("11-gemini-orus", "Gemini TTS Orus, firme e imponente (Google) — a escolhida para os vídeos longos", "Orus"),
+    ("14-gemini-alnilam", "Gemini TTS Alnilam, firme (Google)", "Alnilam"),
     ("12-gemini-algenib", "Gemini TTS Algenib, estilo locutor (Google)", "Algenib"),
     ("13-gemini-iapetus", "Gemini TTS Iapetus, estilo locutor (Google)", "Iapetus"),
 ]
-GEMINI_MODELOS = ["gemini-3.1-flash-tts-preview", "gemini-2.5-pro-preview-tts", "gemini-2.5-flash-preview-tts"]
+GEMINI_MODELOS = ["gemini-3.1-flash-tts-preview", "gemini-2.5-flash-preview-tts", "gemini-2.5-pro-preview-tts"]
 
 TRATAMENTO = ("highpass=f=70,acompressor=threshold=-20dB:ratio=2:attack=20:release=250,"
               "loudnorm=I=-16:TP=-1.5:LRA=7")

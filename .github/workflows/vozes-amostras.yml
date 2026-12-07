@@ -40,7 +40,7 @@ jobs:
           else
             sudo apt-get install -y -qq ffmpeg > /dev/null
           fi
-          python -m pip install -q -U edge-tts kokoro-onnx soundfile
+          python -m pip install -q -U edge-tts kokoro-onnx soundfile pyyaml
           echo "HYPERFRAMES_PYTHON=$(command -v python)" >> "$GITHUB_ENV"   # Kokoro local do HyperFrames
           npm install -g --no-fund --no-audit hyperframes@0.10.15 > /dev/null
           echo "HYPERFRAMES_BIN=$(npm prefix -g)/bin/hyperframes" >> "$GITHUB_ENV"

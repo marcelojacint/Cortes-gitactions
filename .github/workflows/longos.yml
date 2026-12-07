@@ -1,0 +1,113 @@
+name: Longos — narrar, montar e postar
+
+# Roda sozinho quando a tarefa do Claude envia um roteiro novo em longos/roteiros/ (segunda, quarta e sexta).
+# Narra com a voz do Gemini (secret GEMINI_API_KEY; sem a chave o vídeo espera por ela), sincroniza a legenda
+# com o faster-whisper, monta as frases animadas no HyperFrames (16:9) e envia ao YouTube como os cortes
+# (visibilidade do config-cortes.yml), com a miniatura e uma issue "🎙️ Vídeo longo de AAAA-MM-DD".
+on:
+  push:
+    branches: [main]
+    paths: ["longos/roteiros/**"]
+  workflow_dispatch:
+  schedule:
+    - cron: "40 22 * * *"   # 19:40 em Brasília: pega o que ficou esperando a chave ou a cota da voz
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: longos-render
+  cancel-in-progress: false
+
+jobs:
+  longo:
+    runs-on: ${{ vars.CORTES_RUNNER || 'ubuntu-24.04' }}
+    timeout-minutes: 300
+    env:
+      HYPERFRAMES_VERSAO: "0.10.15"
+      HYPERFRAMES_NO_TELEMETRY: "1"
+      HYPERFRAMES_SKIP_SKILLS: "1"
+      HYPERFRAMES_NO_UPDATE_CHECK: "1"
+      PYTHONUNBUFFERED: "1"
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        if: ${{ runner.environment == 'github-hosted' }}
+        with:
+          python-version: "3.12"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Instalar dependências
+        run: |
+          if [ "${{ runner.environment }}" = "github-hosted" ]; then
+            sudo apt-get update -qq || true
+            sudo apt-get install -y -qq ffmpeg fonts-inter fonts-dejavu-core > /dev/null
+          else
+            command -v ffmpeg >/dev/null || { echo "Falta o ffmpeg no PC: rode scripts/preparar-pc.sh"; exit 1; }
+            python3 -m venv "$HOME/.cortes-venv"
+            echo "$HOME/.cortes-venv/bin" >> "$GITHUB_PATH"
+            export PATH="$HOME/.cortes-venv/bin:$PATH"
+          fi
+          python -m pip install -q -U pip
+          python -m pip install -q -U pyyaml faster-whisper edge-tts numpy
+          npm install -g --no-fund --no-audit "hyperframes@${HYPERFRAMES_VERSAO}" gsap@3.14.2 > /dev/null
+          echo "HYPERFRAMES_BIN=$(npm prefix -g)/bin/hyperframes" >> "$GITHUB_ENV"
+          echo "GSAP_JS=$(npm root -g)/gsap/dist/gsap.min.js" >> "$GITHUB_ENV"
+
+      - name: Preparar o HyperFrames
+        run: |
+          "$(npm prefix -g)/bin/hyperframes" browser ensure || true
+
+      - name: Guardar o modelo de transcrição
+        if: ${{ runner.environment == 'github-hosted' }}
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface
+          key: whisper-small-v1
+
+      - name: Narrar e renderizar
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: python scripts/longos.py renderizar
+
+      - name: Guardar o vídeo, a miniatura e os quadros (artefato)
+        if: ${{ hashFiles('saida-longos/**/video.mp4') != '' }}
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: longo-${{ github.run_number }}
+          path: |
+            saida-longos/**/video.mp4
+            saida-longos/**/capa.jpg
+            saida-longos/**/quadros/*.jpg
+          retention-days: 7
+
+      - name: Postar no YouTube
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+        run: python scripts/longos.py postar
+
+      - name: Salvar status
+        if: ${{ always() }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add longos
+          if git diff --cached --quiet; then
+            echo "Nada novo."
+            exit 0
+          fi
+          git commit -m "longos: $(TZ=America/Sao_Paulo date +%F) — narrado/postado"
+          for i in 1 2 3; do
+            git pull --rebase origin main && git push && exit 0
+            sleep 15
+          done
+          exit 1

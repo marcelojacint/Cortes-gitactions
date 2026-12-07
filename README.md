@@ -74,6 +74,23 @@ Regras que a tarefa do Claude segue ao escolher: nada de campanha eleitoral ou p
 a Justiça mandou tirar do ar, nada de ataque pessoal, acusação ou vida privada de terceiros, e cada corte precisa
 se sustentar sozinho.
 
+## Vídeos longos de autoajuda (3 por semana)
+
+| Quando | Quem | O quê |
+| --- | --- | --- |
+| segunda, quarta e sexta | Tarefa agendada do Claude | `longos.py pauta`, escreve um roteiro original de 8 a 13 min (blocos com frase-chave e narração, capítulos), `longos.py salvar` e envia `longos/roteiros/AAAA-MM-DD.json` |
+| logo depois | GitHub Actions — `Longos — narrar, montar e postar` | Narra com a voz do Gemini, sincroniza a legenda (faster-whisper), monta as frases animadas no HyperFrames (1920×1080, 25 fps), gera a miniatura e envia ao YouTube com a mesma `postagem.visibilidade` dos cortes |
+
+- **Voz:** Gemini TTS, voz `Orus` (firme, imponente) com o estilo de locutor descrito em `longos.voz.estilo`.
+  Precisa do secret **`GEMINI_API_KEY`** (chave grátis em <https://aistudio.google.com/apikey>). Sem a chave o
+  vídeo **espera** por ela (o workflow tenta de novo todo dia às 19:40). Se o Gemini falhar 3 vezes (cota do dia,
+  por exemplo), o vídeo sai com a voz reserva (Antonio, Microsoft, mais grave e pausado).
+- **Trocar a voz:** rode **Vozes — amostras** em *Actions* (com a chave, entram Orus, Charon, Alnilam, Algenib e
+  Iapetus lendo com o mesmo estilo dos vídeos) e mude `longos.voz.gemini_voz`.
+- **Música de fundo (opcional):** ponha uma trilha livre de direitos no repositório e o caminho em `longos.musica`.
+- O render de um vídeo de 10 min leva de 20 a 40 min no PC. O artefato da execução guarda o vídeo, a
+  `capa.jpg` (miniatura) e três quadros por 7 dias. A miniatura só sobe pela API se o canal for verificado por telefone.
+
 ## Comandos
 
 ```bash
@@ -83,6 +100,10 @@ python3 scripts/cortes.py salvar .cortes/escolha.json
 python3 scripts/cortes.py renderizar     # Actions
 python3 scripts/cortes.py postar         # Actions
 python3 scripts/cortes.py canal          # Actions, manual: descrição do canal + vídeos antigos privados
+python3 scripts/longos.py pauta         # tarefa do Claude → .longos/pauta.json (regras, últimos longos, temas dos cortes)
+python3 scripts/longos.py salvar .longos/roteiro.json
+python3 scripts/longos.py renderizar    # Actions (GEMINI_API_KEY)
+python3 scripts/longos.py postar        # Actions
 ```
 
 Teste local da renderização com um arquivo qualquer: `CORTES_FONTE_LOCAL=/caminho/video.mp4 python3 scripts/cortes.py renderizar`.

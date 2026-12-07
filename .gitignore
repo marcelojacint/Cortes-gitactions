@@ -2,3 +2,5 @@
 saida/
 __pycache__/
 *.pyc
+.longos/
+saida-longos/
