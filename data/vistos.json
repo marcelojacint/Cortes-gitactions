@@ -62,5 +62,15 @@
   "ZobhSW-A4Ck": {
     "status": "longo",
     "data": "2026-12-04"
+  },
+  "CaLacBAry7A": {
+    "status": "ok",
+    "data": "2026-12-10",
+    "fonte": "Pablo Marçal"
+  },
+  "F2nuX_MFyzU": {
+    "status": "falhou",
+    "tentativas": 1,
+    "erro": "yt-dlp falhou (1): ERROR: [youtube] F2nuX_MFyzU: This live event will begin in a few moments.\n"
   }
 }
