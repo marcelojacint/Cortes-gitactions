@@ -70,7 +70,21 @@
   },
   "F2nuX_MFyzU": {
     "status": "falhou",
-    "tentativas": 1,
+    "tentativas": 2,
     "erro": "yt-dlp falhou (1): ERROR: [youtube] F2nuX_MFyzU: This live event will begin in a few moments.\n"
+  },
+  "ETCMF3v0MEA": {
+    "status": "sem_legenda",
+    "data": "2026-12-11"
+  },
+  "dYx8mM6eidk": {
+    "status": "falhou",
+    "tentativas": 1,
+    "erro": "yt-dlp falhou (1): ERROR: [youtube] dYx8mM6eidk: This live event will begin in 18 hours.\n"
+  },
+  "DBTG1lB_lC4": {
+    "status": "ok",
+    "data": "2026-12-11",
+    "fonte": "Pablo Marçal"
   }
 }
