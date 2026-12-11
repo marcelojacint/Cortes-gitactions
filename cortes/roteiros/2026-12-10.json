@@ -24,7 +24,13 @@
         "persistência",
         "carreira",
         "Clube 459"
-      ]
+      ],
+      "renderizado": true,
+      "duracao_final": 42.5,
+      "youtube_id": "wE-WDGib8Jo",
+      "youtube": "https://youtube.com/shorts/wE-WDGib8Jo",
+      "no_ar": "2026-12-11T10:33-03:00",
+      "visibilidade": "privado"
     },
     {
       "video_id": "CaLacBAry7A",
@@ -48,7 +54,13 @@
         "dinheiro",
         "hábitos",
         "Clube 459"
-      ]
+      ],
+      "renderizado": true,
+      "duracao_final": 33.1,
+      "youtube_id": "hQhJ8BCQglk",
+      "youtube": "https://youtube.com/shorts/hQhJ8BCQglk",
+      "no_ar": "2026-12-11T10:33-03:00",
+      "visibilidade": "privado"
     },
     {
       "video_id": "CaLacBAry7A",
@@ -71,7 +83,13 @@
         "negócios",
         "estoque parado",
         "Clube 459"
-      ]
+      ],
+      "renderizado": true,
+      "duracao_final": 32.6,
+      "youtube_id": "6LS3f_pJMFA",
+      "youtube": "https://youtube.com/shorts/6LS3f_pJMFA",
+      "no_ar": "2026-12-11T10:33-03:00",
+      "visibilidade": "privado"
     }
   ]
 }
