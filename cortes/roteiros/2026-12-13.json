@@ -24,7 +24,13 @@
         "mentalidade",
         "longo prazo",
         "Clube 459"
-      ]
+      ],
+      "renderizado": true,
+      "duracao_final": 65.0,
+      "youtube_id": "vF9dCpThKn8",
+      "youtube": "https://youtube.com/shorts/vF9dCpThKn8",
+      "no_ar": "2026-12-14T08:04-03:00",
+      "visibilidade": "privado"
     },
     {
       "video_id": "CaLacBAry7A",
@@ -48,7 +54,13 @@
         "mentalidade",
         "motivação",
         "Clube 459"
-      ]
+      ],
+      "renderizado": true,
+      "duracao_final": 68.0,
+      "youtube_id": "JEeAGXbZhyk",
+      "youtube": "https://youtube.com/shorts/JEeAGXbZhyk",
+      "no_ar": "2026-12-14T08:04-03:00",
+      "visibilidade": "privado"
     },
     {
       "video_id": "DBTG1lB_lC4",
@@ -71,7 +83,13 @@
         "inteligência emocional",
         "mentalidade",
         "Clube 459"
-      ]
+      ],
+      "renderizado": true,
+      "duracao_final": 33.5,
+      "youtube_id": "SpKJzr30dNM",
+      "youtube": "https://youtube.com/shorts/SpKJzr30dNM",
+      "no_ar": "2026-12-14T08:04-03:00",
+      "visibilidade": "privado"
     }
   ]
 }
