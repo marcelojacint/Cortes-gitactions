@@ -69,9 +69,9 @@
     "fonte": "Pablo Marçal"
   },
   "F2nuX_MFyzU": {
-    "status": "falhou",
-    "tentativas": 2,
-    "erro": "yt-dlp falhou (1): ERROR: [youtube] F2nuX_MFyzU: This live event will begin in a few moments.\n"
+    "status": "ok",
+    "data": "2026-12-15",
+    "fonte": "Pablo Marçal"
   },
   "ETCMF3v0MEA": {
     "status": "sem_legenda",
@@ -115,6 +115,36 @@
   "wTJC36cpFqk": {
     "status": "ok",
     "data": "2026-12-14",
+    "fonte": "Pablo Marçal"
+  },
+  "BWyPOS2guMw": {
+    "status": "ok",
+    "data": "2026-12-15",
+    "fonte": "Pablo Marçal"
+  },
+  "9THUzFNak9g": {
+    "status": "ok",
+    "data": "2026-12-15",
+    "fonte": "Pablo Marçal"
+  },
+  "7CKAr9mbAik": {
+    "status": "falhou",
+    "tentativas": 1,
+    "erro": "yt-dlp falhou (1): ERROR: [youtube] 7CKAr9mbAik: This live event will begin in a few moments.\n"
+  },
+  "FBoTiE2mbK8": {
+    "status": "ok",
+    "data": "2026-12-15",
+    "fonte": "Pablo Marçal"
+  },
+  "xg8Bm3sQ7Ao": {
+    "status": "ok",
+    "data": "2026-12-15",
+    "fonte": "Pablo Marçal"
+  },
+  "Lxt_KAfYM78": {
+    "status": "ok",
+    "data": "2026-12-15",
     "fonte": "Pablo Marçal"
   }
 }
